@@ -1,0 +1,61 @@
+# Project Meridian - Declarative Automation Bundle
+# One bundle deploys the whole project: pipeline, job and (later) dashboards.
+# The catalog, schemas and volume already exist (Phase 0), so the bundle
+# REFERENCES them via variables instead of recreating them: these objects hold
+# landed files and history that must survive deploys, and bundle-managed
+# schemas would be torn down with the bundle. Justified in README.
+bundle:
+  name: meridian_t15
+
+# no [dev user] name prefixes: the pipeline is bound (already exists) and must
+# keep its name in every target; the dev job is named distinctly instead
+presets:
+  name_prefix: ''
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    default: meridian_t15
+  trainee:
+    default: saptarshiabeer2004
+  warehouse_id:
+    lookup:
+      warehouse: 'Serverless Starter Warehouse'
+  landing_simulator_path:
+    default: '/Users/saptarshiabeer2004@gmail.com/Meridian weather intelligence/Phase 1 - landing simulator'
+  notify_email:
+    default: 'saptarshiabeer2004@gmail.com'
+
+targets:
+  # Development: schedules deploy paused; pipeline runs in development mode
+  # (target `mode` drives the pipeline's development/production behaviour).
+  dev:
+    default: true
+    mode: development
+    resources:
+      jobs:
+        meridian_t15_job:
+          name: meridian_t15_job_dev
+          schedule:
+            pause_status: PAUSED
+      pipelines:
+        meridian_t15_pipeline:
+          # pin: the pipeline already exists and is bound, not renamed per target
+          name: meridian_t15_pipeline
+
+  # Production: schedule active on deploy. root_path keeps exactly one prod
+  # deployment under the trainee's own folder (required for production mode).
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/saptarshiabeer2004@gmail.com/.bundle/meridian_t15/prod
+    resources:
+      jobs:
+        meridian_t15_job:
+          schedule:
+            pause_status: UNPAUSED
+      pipelines:
+        meridian_t15_pipeline:
+          name: meridian_t15_pipeline
