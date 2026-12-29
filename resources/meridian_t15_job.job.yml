@@ -1,0 +1,50 @@
+# The end-to-end job: governance setup -> file landing -> pipeline update ->
+# metric view check -> quality gate. Sequential (well under the five
+# concurrent-task Free Edition limit). Parameterised: batch_id picks which
+# batch to land ('auto' = next unlanded batch, skipped when all are landed);
+# force_failure=true breaks the quality gate on purpose for the
+# failure-and-repair demonstration.
+resources:
+  jobs:
+    meridian_t15_job:
+      name: 'meridian_t15_job'
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: batch_id
+          default: 'auto'
+        - name: force_failure
+          default: 'false'
+      email_notifications:
+        on_failure:
+          - ${var.notify_email}
+      schedule:
+        quartz_cron_expression: '0 0 5 * * ?'
+        timezone_id: 'UTC'
+        pause_status: PAUSED
+      tasks:
+        - task_key: governance_setup
+          notebook_task:
+            notebook_path: ../src/notebooks/governance_setup.ipynb
+        - task_key: land_batch
+          depends_on:
+            - task_key: governance_setup
+          notebook_task:
+            notebook_path: ../src/notebooks/landing_batch.ipynb
+        - task_key: pipeline_update
+          depends_on:
+            - task_key: land_batch
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.meridian_t15_pipeline.id}
+        - task_key: metric_view_check
+          depends_on:
+            - task_key: pipeline_update
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/metric_view_check.sql
+        - task_key: quality_gate
+          depends_on:
+            - task_key: metric_view_check
+          notebook_task:
+            notebook_path: ../src/notebooks/quality_gate.ipynb

@@ -1,0 +1,21 @@
+# The existing Spark Declarative Pipeline, adopted into the bundle with
+# `bundle deployment bind meridian_t15_pipeline <pipeline-id>`. After bind +
+# deploy the pipeline reads its code from this bundle, so the bundle is the
+# single source of truth for bronze/silver/gold.
+resources:
+  pipelines:
+    meridian_t15_pipeline:
+      name: 'meridian_t15_pipeline'
+      catalog: ${var.catalog}
+      # matches the bound pipeline's existing `schema` field (cannot be unset)
+      schema: silver
+      root_path: ../src/pipelines/meridian_t15
+      libraries:
+        - glob:
+            include: ../src/pipelines/meridian_t15/transformations/**
+      serverless: true
+      photon: true
+      channel: CURRENT
+      continuous: false
+      configuration:
+        meridian_t15: ${var.catalog}
