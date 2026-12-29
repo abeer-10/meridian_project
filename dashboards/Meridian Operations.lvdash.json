@@ -1,0 +1,1076 @@
+{
+  "datasets": [
+    {
+      "name": "job_runs",
+      "displayName": "Job runs (per run)",
+      "queryLines": [
+        "SELECT run_id, result_state, trigger_type,\n",
+        "  CASE WHEN result_state = 'ERROR' THEN 1 ELSE 0 END AS is_error,\n",
+        "  MIN(period_start_time) AS run_start,\n",
+        "  CAST(SUM(period_end_time - period_start_time) AS LONG) AS duration_seconds\n",
+        "FROM system.lakeflow.job_run_timeline\n",
+        "WHERE job_id = 357279653436082\n",
+        "GROUP BY ALL"
+      ]
+    },
+    {
+      "name": "pipeline_updates",
+      "displayName": "Pipeline updates (per update)",
+      "queryLines": [
+        "SELECT update_id, result_state,\n",
+        "  MIN(period_start_time) AS update_start,\n",
+        "  CAST(SUM(period_end_time - period_start_time) AS LONG) AS duration_seconds\n",
+        "FROM system.lakeflow.pipeline_update_timeline\n",
+        "WHERE pipeline_id = 'e59595fc-5d35-45b1-bc82-04133de7c6c8'\n",
+        "GROUP BY ALL"
+      ]
+    },
+    {
+      "name": "quality_results",
+      "displayName": "Quality gate results",
+      "queryLines": [
+        "SELECT check_name, status,\n",
+        "  CASE WHEN status = 'FAIL' THEN 1 ELSE 0 END AS is_fail,\n",
+        "  details, checked_at\n",
+        "FROM meridian_t15.ops.quality_results"
+      ]
+    },
+    {
+      "name": "pipeline_events",
+      "displayName": "Pipeline event log (warn/error)",
+      "queryLines": [
+        "SELECT event_time, level, event_type, LEFT(message, 160) AS message\n",
+        "FROM system.lakeflow.pipeline_events\n",
+        "WHERE pipeline_id = 'e59595fc-5d35-45b1-bc82-04133de7c6c8'\n",
+        "  AND level IN ('WARN', 'ERROR')\n",
+        "ORDER BY event_time DESC"
+      ]
+    },
+    {
+      "name": "dq_expectations",
+      "displayName": "Expectation outcomes per flow",
+      "queryLines": [
+        "SELECT event_time, details:flow_progress.id::STRING AS flow_id,\n",
+        "  TRY_CAST(details:flow_progress.data_quality.dropped_records AS BIGINT) AS dropped_records,\n",
+        "  TRY_CAST(details:flow_progress.data_quality.warned_records AS BIGINT) AS warned_records\n",
+        "FROM system.lakeflow.pipeline_events\n",
+        "WHERE pipeline_id = 'e59595fc-5d35-45b1-bc82-04133de7c6c8'\n",
+        "  AND details:flow_progress.data_quality.dropped_records IS NOT NULL"
+      ]
+    },
+    {
+      "name": "project_dbu",
+      "displayName": "Project DBUs (job + pipeline)",
+      "queryLines": [
+        "SELECT usage_date, sku_name, usage_quantity\n",
+        "FROM system.billing.usage\n",
+        "WHERE usage_date >= current_date() - INTERVAL 7 DAYS\n",
+        "  AND (usage_metadata.job_id = '357279653436082'\n",
+        "       OR usage_metadata.dlt_pipeline_id = 'e59595fc-5d35-45b1-bc82-04133de7c6c8')"
+      ]
+    },
+    {
+      "name": "warehouse_queries",
+      "displayName": "Warehouse queries (7 days)",
+      "queryLines": [
+        "SELECT start_time, executed_by, execution_status, total_duration_ms, read_bytes,\n",
+        "  LEFT(statement_text, 120) AS statement,\n",
+        "  CASE WHEN execution_status = 'FAILED' THEN 1 ELSE 0 END AS is_failed\n",
+        "FROM system.query.history\n",
+        "WHERE start_time > current_timestamp() - INTERVAL 7 DAYS\n",
+        "  AND compute.warehouse_id = 'eb7b98798d967427'\n",
+        "ORDER BY start_time DESC"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "run_health",
+      "displayName": "Run health",
+      "layout": [
+        {
+          "widget": {
+            "name": "run_health_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Operations - Run health\n",
+                "\n",
+                "Job runs, pipeline updates, expectation outcomes and quality-gate results for Project Meridian. The deliberate quality-gate failure and its repair are visible in the quality results table.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_job_runs",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "job_runs",
+                  "fields": [
+                    {
+                      "name": "runs",
+                      "expression": "COUNT(`run_id`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Job runs",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "runs",
+                  "displayName": "Job runs",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_job_errors",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "job_runs",
+                  "fields": [
+                    {
+                      "name": "errors",
+                      "expression": "SUM(`is_error`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Failed job runs",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "errors",
+                  "displayName": "Failed runs",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_pipeline_updates",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "pipeline_updates",
+                  "fields": [
+                    {
+                      "name": "updates",
+                      "expression": "COUNT(`update_id`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Pipeline updates",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "updates",
+                  "displayName": "Pipeline updates",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_dropped_rows",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "dq_expectations",
+                  "fields": [
+                    {
+                      "name": "dropped",
+                      "expression": "SUM(`dropped_records`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Rows dropped by expectations",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "dropped",
+                  "displayName": "Dropped rows",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "updates_by_state",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "pipeline_updates",
+                  "fields": [
+                    {
+                      "name": "result_state",
+                      "expression": "`result_state`"
+                    },
+                    {
+                      "name": "updates",
+                      "expression": "COUNT(`update_id`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Pipeline updates by outcome",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "result_state",
+                  "displayName": "Outcome",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "updates",
+                  "displayName": "Updates",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "run_durations",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "job_runs",
+                  "fields": [
+                    {
+                      "name": "run_start",
+                      "expression": "`run_start`"
+                    },
+                    {
+                      "name": "duration_seconds",
+                      "expression": "`duration_seconds`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Job run duration (seconds)",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "run_start",
+                  "displayName": "Run start",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "duration_seconds",
+                  "displayName": "Seconds",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "quality_results_table",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "quality_results",
+                  "fields": [
+                    {
+                      "name": "checked_at",
+                      "expression": "`checked_at`"
+                    },
+                    {
+                      "name": "check_name",
+                      "expression": "`check_name`"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    },
+                    {
+                      "name": "details",
+                      "expression": "`details`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Quality gate results (deliberate failure visible)",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "checked_at",
+                    "displayName": "Checked at"
+                  },
+                  {
+                    "fieldName": "check_name",
+                    "displayName": "Check"
+                  },
+                  {
+                    "fieldName": "status",
+                    "displayName": "Status"
+                  },
+                  {
+                    "fieldName": "details",
+                    "displayName": "Details"
+                  }
+                ],
+                "rowOrder": [
+                  {
+                    "by": "column-reversed",
+                    "field": {
+                      "index": 0
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main"
+              },
+              "rowsPerPage": 15
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "pipeline_events_table",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "pipeline_events",
+                  "fields": [
+                    {
+                      "name": "event_time",
+                      "expression": "`event_time`"
+                    },
+                    {
+                      "name": "level",
+                      "expression": "`level`"
+                    },
+                    {
+                      "name": "event_type",
+                      "expression": "`event_type`"
+                    },
+                    {
+                      "name": "message",
+                      "expression": "`message`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Pipeline event log (warn/error)",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "event_time",
+                    "displayName": "Time"
+                  },
+                  {
+                    "fieldName": "level",
+                    "displayName": "Level"
+                  },
+                  {
+                    "fieldName": "event_type",
+                    "displayName": "Event type"
+                  },
+                  {
+                    "fieldName": "message",
+                    "displayName": "Message"
+                  }
+                ],
+                "rowOrder": [
+                  {
+                    "by": "column-reversed",
+                    "field": {
+                      "index": 0
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main"
+              },
+              "rowsPerPage": 15
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 11,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "dq_table",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "dq_expectations",
+                  "fields": [
+                    {
+                      "name": "event_time",
+                      "expression": "`event_time`"
+                    },
+                    {
+                      "name": "flow_id",
+                      "expression": "`flow_id`"
+                    },
+                    {
+                      "name": "dropped_records",
+                      "expression": "`dropped_records`"
+                    },
+                    {
+                      "name": "warned_records",
+                      "expression": "`warned_records`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Expectation outcomes by flow",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "event_time",
+                    "displayName": "Time"
+                  },
+                  {
+                    "fieldName": "flow_id",
+                    "displayName": "Flow"
+                  },
+                  {
+                    "fieldName": "dropped_records",
+                    "displayName": "Dropped"
+                  },
+                  {
+                    "fieldName": "warned_records",
+                    "displayName": "Warned"
+                  }
+                ],
+                "rowOrder": [
+                  {
+                    "by": "column-reversed",
+                    "field": {
+                      "index": 0
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main"
+              },
+              "rowsPerPage": 10
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 19,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "cost_usage",
+      "displayName": "Cost & usage",
+      "layout": [
+        {
+          "widget": {
+            "name": "cost_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Operations - Cost & usage\n",
+                "\n",
+                "DBUs attributed to Project Meridian (job and pipeline) from system.billing.usage, and SQL warehouse query volume and health from system.query.history.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_dbu_total",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "project_dbu",
+                  "fields": [
+                    {
+                      "name": "dbus",
+                      "expression": "SUM(`usage_quantity`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Project DBUs (7 days)",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "dbus",
+                  "displayName": "DBUs",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_warehouse_queries",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "warehouse_queries",
+                  "fields": [
+                    {
+                      "name": "queries",
+                      "expression": "COUNT(`start_time`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Warehouse queries (7 days)",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "queries",
+                  "displayName": "Queries",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_failed_queries",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "warehouse_queries",
+                  "fields": [
+                    {
+                      "name": "failed",
+                      "expression": "SUM(`is_failed`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Failed queries (7 days)",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "failed",
+                  "displayName": "Failed",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "dbu_daily",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "project_dbu",
+                  "fields": [
+                    {
+                      "name": "usage_date",
+                      "expression": "`usage_date`"
+                    },
+                    {
+                      "name": "dbus",
+                      "expression": "SUM(`usage_quantity`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "frame": {
+                "title": "DBUs per day (project)",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "usage_date",
+                  "displayName": "Day",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "dbus",
+                  "displayName": "DBUs",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "dbu_by_sku",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "project_dbu",
+                  "fields": [
+                    {
+                      "name": "sku_name",
+                      "expression": "`sku_name`"
+                    },
+                    {
+                      "name": "dbus",
+                      "expression": "SUM(`usage_quantity`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "DBUs by SKU (7 days)",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "sku_name",
+                  "displayName": "SKU",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "dbus"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "dbus",
+                  "displayName": "DBUs",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "slowest_queries",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "warehouse_queries",
+                  "fields": [
+                    {
+                      "name": "start_time",
+                      "expression": "`start_time`"
+                    },
+                    {
+                      "name": "executed_by",
+                      "expression": "`executed_by`"
+                    },
+                    {
+                      "name": "execution_status",
+                      "expression": "`execution_status`"
+                    },
+                    {
+                      "name": "total_duration_ms",
+                      "expression": "`total_duration_ms`"
+                    },
+                    {
+                      "name": "read_bytes",
+                      "expression": "`read_bytes`"
+                    },
+                    {
+                      "name": "statement",
+                      "expression": "`statement`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Slowest warehouse queries (7 days)",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "start_time",
+                    "displayName": "Started"
+                  },
+                  {
+                    "fieldName": "executed_by",
+                    "displayName": "User"
+                  },
+                  {
+                    "fieldName": "execution_status",
+                    "displayName": "Status"
+                  },
+                  {
+                    "fieldName": "total_duration_ms",
+                    "displayName": "Duration ms",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "read_bytes",
+                    "displayName": "Bytes read",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "statement",
+                    "displayName": "Statement"
+                  }
+                ],
+                "rowOrder": [
+                  {
+                    "by": "column-reversed",
+                    "field": {
+                      "index": 3
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main"
+              },
+              "rowsPerPage": 15
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 12,
+            "height": 8
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {}
+}

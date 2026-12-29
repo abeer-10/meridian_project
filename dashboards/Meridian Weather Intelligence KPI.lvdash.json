@@ -1,0 +1,677 @@
+{
+  "datasets": [
+    {
+      "name": "weather_impact",
+      "displayName": "Weather Impact (metric view)",
+      "asset_name": "meridian_t15.gold.mv_weather_impact"
+    },
+    {
+      "name": "daily_detail",
+      "displayName": "Daily weather detail",
+      "queryLines": [
+        "SELECT f.country_code, f.city_name, f.forecast_date, d.weekday, f.max_temp_c, f.min_temp_c,\n",
+        "  f.max_temp_c - f.min_temp_c AS temperature_range_c, f.precipitation_mm, f.is_heat_day\n",
+        "FROM meridian_t15.gold.fct_weather_daily f\n",
+        "JOIN meridian_t15.gold.dim_date d ON f.forecast_date = d.forecast_date\n",
+        "WHERE f.country_code = :country\n",
+        "ORDER BY f.forecast_date, f.city_name"
+      ],
+      "parameters": [
+        {
+          "displayName": "Country",
+          "keyword": "country",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "us"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "overview",
+      "displayName": "Weather KPIs",
+      "layout": [
+        {
+          "widget": {
+            "name": "page_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Meridian Weather Intelligence\n",
+                "\n",
+                "Four governed KPIs computed through the metric view gold.mv_weather_impact - one definition shared by every tool. Data is row-filtered by country entitlement for each viewer.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 8,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "country_filter",
+            "queries": [
+              {
+                "name": "mv_domain",
+                "query": {
+                  "datasetName": "weather_impact",
+                  "fields": [
+                    {
+                      "name": "country_code",
+                      "expression": "`country_code`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "detail_domain",
+                "query": {
+                  "datasetName": "daily_detail",
+                  "fields": [
+                    {
+                      "name": "country_code",
+                      "expression": "`country_code`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "frame": {
+                "title": "Country",
+                "showTitle": true
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "country_code",
+                    "queryName": "mv_domain"
+                  },
+                  {
+                    "parameterName": "country",
+                    "queryName": "detail_domain"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "date_range_filter",
+            "queries": [
+              {
+                "name": "mv_dates",
+                "query": {
+                  "datasetName": "weather_impact",
+                  "fields": [
+                    {
+                      "name": "forecast_date",
+                      "expression": "`forecast_date`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "detail_dates",
+                "query": {
+                  "datasetName": "daily_detail",
+                  "fields": [
+                    {
+                      "name": "forecast_date",
+                      "expression": "`forecast_date`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "frame": {
+                "title": "Forecast dates",
+                "showTitle": true
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "forecast_date",
+                    "queryName": "mv_dates"
+                  },
+                  {
+                    "fieldName": "forecast_date",
+                    "queryName": "detail_dates"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 10,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_heat_days",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "weather_impact",
+                  "fields": [
+                    {
+                      "name": "measure(heat_days)",
+                      "expression": "MEASURE(`heat_days`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Heat days (city-days above threshold)",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(heat_days)",
+                  "displayName": "Heat days (city-days above threshold)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_heat_day_rate",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "weather_impact",
+                  "fields": [
+                    {
+                      "name": "measure(heat_day_rate)",
+                      "expression": "MEASURE(`heat_day_rate`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Heat day rate",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(heat_day_rate)",
+                  "displayName": "Heat day rate",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_precipitation",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "weather_impact",
+                  "fields": [
+                    {
+                      "name": "measure(total_precipitation_mm)",
+                      "expression": "MEASURE(`total_precipitation_mm`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Total precipitation (mm)",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(total_precipitation_mm)",
+                  "displayName": "Total precipitation (mm)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_temp_range",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "weather_impact",
+                  "fields": [
+                    {
+                      "name": "measure(avg_temperature_range_c)",
+                      "expression": "MEASURE(`avg_temperature_range_c`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Avg daily temperature range (C)",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(avg_temperature_range_c)",
+                  "displayName": "Avg daily temperature range (C)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "by_country",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "weather_impact",
+                  "fields": [
+                    {
+                      "name": "country_code",
+                      "expression": "`country_code`"
+                    },
+                    {
+                      "name": "measure(heat_days)",
+                      "expression": "MEASURE(`heat_days`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Heat days by country",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "country_code",
+                  "displayName": "Country",
+                  "scale": {
+                    "type": "categorical",
+                    "categorySize": {
+                      "type": "number-of-categories",
+                      "number": 12
+                    },
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "measure(heat_days)"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(heat_days)",
+                  "displayName": "Heat days",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "trend_monthly",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "weather_impact",
+                  "fields": [
+                    {
+                      "name": "month",
+                      "expression": "DATE_TRUNC('MONTH', `forecast_date`)"
+                    },
+                    {
+                      "name": "measure(heat_days)",
+                      "expression": "MEASURE(`heat_days`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "frame": {
+                "title": "Monthly heat-day trend",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "month",
+                  "displayName": "Month",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(heat_days)",
+                  "displayName": "Heat days",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "detail_table",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "daily_detail",
+                  "fields": [
+                    {
+                      "name": "forecast_date",
+                      "expression": "`forecast_date`"
+                    },
+                    {
+                      "name": "city_name",
+                      "expression": "`city_name`"
+                    },
+                    {
+                      "name": "weekday",
+                      "expression": "`weekday`"
+                    },
+                    {
+                      "name": "max_temp_c",
+                      "expression": "`max_temp_c`"
+                    },
+                    {
+                      "name": "min_temp_c",
+                      "expression": "`min_temp_c`"
+                    },
+                    {
+                      "name": "temperature_range_c",
+                      "expression": "`temperature_range_c`"
+                    },
+                    {
+                      "name": "precipitation_mm",
+                      "expression": "`precipitation_mm`"
+                    },
+                    {
+                      "name": "is_heat_day",
+                      "expression": "`is_heat_day`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Daily weather detail",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "forecast_date",
+                    "displayName": "Date"
+                  },
+                  {
+                    "fieldName": "city_name",
+                    "displayName": "City"
+                  },
+                  {
+                    "fieldName": "weekday",
+                    "displayName": "Weekday"
+                  },
+                  {
+                    "fieldName": "max_temp_c",
+                    "displayName": "Max C",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "min_temp_c",
+                    "displayName": "Min C",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "temperature_range_c",
+                    "displayName": "Range C",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "precipitation_mm",
+                    "displayName": "Precip mm",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "is_heat_day",
+                    "displayName": "Heat day"
+                  }
+                ],
+                "rowOrder": [
+                  {
+                    "by": "column-reversed",
+                    "field": {
+                      "index": 0
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main"
+              },
+              "rowsPerPage": 25
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 12,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_definitions",
+            "multilineTextboxSpec": {
+              "lines": [
+                "### KPI definitions\n",
+                "\n",
+                "- **Heat days** - city-days at or above the city heat threshold valid that day (SUM of is_heat_day).\n",
+                "- **Heat day rate** - share of city-days that are heat days.\n",
+                "- **Total precipitation** - liquid precipitation summed in millimetres.\n",
+                "- **Avg daily temperature range** - average of (daily max - daily min) in Celsius.\n",
+                "\n",
+                "All four are defined once in the metric view and read through MEASURE(), so this dashboard, saved queries and the Genie agent cannot disagree.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 19,
+            "width": 12,
+            "height": 4
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {}
+}
