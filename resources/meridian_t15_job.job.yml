@@ -1,7 +1,8 @@
 # The end-to-end job: governance setup -> file landing -> pipeline update ->
-# metric view check -> quality gate. Sequential (well under the five
-# concurrent-task Free Edition limit). Parameterised: batch_id picks which
-# batch to land ('auto' = next unlanded batch, skipped when all are landed);
+# { metric view check || apply tags || visual data prep } -> quality gate.
+# The three tasks after the pipeline update run in parallel; quality_gate
+# waits for all of them. Parameterised: batch_id picks which batch to land
+# ('auto' = next unlanded batch, skipped when all are landed);
 # force_failure=true breaks the quality gate on purpose for the
 # failure-and-repair demonstration.
 resources:
@@ -25,7 +26,7 @@ resources:
       tasks:
         - task_key: governance_setup
           notebook_task:
-            notebook_path: ../src/notebooks/governance_setup.ipynb
+            notebook_path: ../src/governance/governance_setup.ipynb
         - task_key: land_batch
           depends_on:
             - task_key: governance_setup
@@ -43,8 +44,25 @@ resources:
             warehouse_id: ${var.warehouse_id}
             file:
               path: ../src/sql/metric_view_check.sql
+        - task_key: apply_tags
+          depends_on:
+            - task_key: pipeline_update
+          notebook_task:
+            notebook_path: ../src/governance/apply_tags.ipynb
+        - task_key: visual_data_prep
+          depends_on:
+            - task_key: pipeline_update
+          notebook_task:
+            notebook_path: ../src/analytics/Phase 2 - Monthly heat days per city.designer.ipynb
+            # The designer file's SQL node uses the :heat_threshold parameter
+            # marker, bound at runtime from dbutils.widgets. Interactive runs
+            # prompt for it; job runs need it passed as a task parameter.
+            base_parameters:
+              heat_threshold: '32'
         - task_key: quality_gate
           depends_on:
             - task_key: metric_view_check
+            - task_key: apply_tags
+            - task_key: visual_data_prep
           notebook_task:
-            notebook_path: ../src/notebooks/quality_gate.ipynb
+            notebook_path: ../src/quality/quality_gate.ipynb

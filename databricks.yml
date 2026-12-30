@@ -39,6 +39,8 @@ targets:
         meridian_t15_job:
           name: meridian_t15_job_dev
           schedule:
+            quartz_cron_expression: '0 0 5 * * ?'
+            timezone_id: UTC
             pause_status: PAUSED
       pipelines:
         meridian_t15_pipeline:
