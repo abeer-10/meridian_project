@@ -6,6 +6,10 @@ resources:
   pipelines:
     meridian_t15_pipeline:
       name: 'meridian_t15_pipeline'
+      # Neutral run-as identity: the account group owns all pipeline-published
+      # MVs/tables, so no individual user bypasses row filters as table owner.
+      run_as:
+        group_name: tNN_admins
       catalog: ${var.catalog}
       # matches the bound pipeline's existing `schema` field (cannot be unset)
       schema: silver
